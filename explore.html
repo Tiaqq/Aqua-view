@@ -292,6 +292,82 @@ function glide(t){
  tetra.rotation.z=-.08*Math.cos(2*a);
  tailFan.rotation.y=.47*Math.sin(12*t);fins.forEach((f,i)=>f.rotation.x=(i?1:-1)*(.75+.38*Math.cos(11*t)));
 }
+// Driftwood garden. Dimensions are in cm; elevations measured from the bottom.
+{
+let state=9217;const rand=()=>((state=state*16807%2147483647)/2147483647);
+const wood=group();scene.add(wood);wood.position.y=-45;
+const bark=document.createElement('canvas');bark.width=1024;bark.height=512;
+const pen=bark.getContext('2d');pen.fillStyle='#965c43';pen.fillRect(0,0,1024,512);
+for(let i=0;i<3800;i++){
+ let x=rand()*1150-190,y=rand()*512,len=rand()**2*640+12;
+ pen.strokeStyle=['#371d18','#f1bf89','#4e271b','#ffe0a9','#703922'][i%5];pen.globalAlpha=.13+rand()*.42;pen.lineWidth=rand()**3*3+.35;
+ pen.beginPath();for(let u=0;u<=len;u+=4){let t=x+u;pen.lineTo(t,y+Math.sin(t*.017+y*.044)*4+Math.sin(t*.041+y*.06)*1.6+rand()*1.25)}pen.stroke()
+}
+const barkMap=new THREE.CanvasTexture(bark);barkMap.colorSpace=THREE.SRGBColorSpace;barkMap.wrapT=barkMap.wrapS=THREE.RepeatWrapping;barkMap.anisotropy=4;
+const timber=new THREE.MeshStandardMaterial({map:barkMap,bumpMap:barkMap,bumpScale:.085,roughness:.94,vertexColors:true,side:2});
+function branch(points,wide=1,detail=32){
+ let curve=new THREE.CatmullRomCurve3(points.map(([x,y,z])=>new V(x,y,z))),steps=(points.length-1)*(detail>12?10:4),frames=curve.computeFrenetFrames(steps,false);
+ const vertices=[],uv=[],tint=[],indices=[],phase=rand()*tau;
+ for(let i=0;i<=steps;i++){
+ let t=i/steps,u=t*(points.length-1),j=Math.min(points.length-2,Math.floor(u)),radius=THREE.MathUtils.lerp(points[j][3],points[j+1][3],u-j);
+ let center=curve.getPoint(t),N=frames.normals[i],B=frames.binormals[i];
+ for(let h=0;h<=detail;h++){
+ let a=tau*h/detail,angle=a+phase+.6*Math.sin(5*t)+t*.85+.07*Math.sin(14*t);
+ let grain=.15*Math.sin(3*a+t*4)+.1*Math.cos(7*a-t*6)+.055*Math.sin(13*a+t*18)+.024*Math.cos(a*19+46*t);
+ let fracture=detail>12?Math.pow(Math.max(0,Math.cos(5*a+.55*Math.sin(t*14)+phase)),8):0;
+ let radiusAt=radius*(1+grain-.21*fracture),pt=center.clone().addScaledVector(N,Math.cos(angle)*radiusAt*wide).addScaledVector(B,Math.sin(angle)*radiusAt);
+ if(detail>12){
+ let end=Math.max(0,1-Math.min(i,steps-i)/9);
+ pt.addScaledVector(frames.tangents[i],(i<steps/2?-1:1)*end*end*(.45+rand()*.17+fracture*1.35));
+ }
+ vertices.push(...pt.toArray());uv.push(t*curve.getLength()/48,h/detail+phase);let shade=(.88+grain*1.35-.38*fracture)*cl((pt.y+4)/11,.31,1);
+ tint.push(shade,shade*.95,shade*.94);
+ if(i&&h){let n=i*(detail+1)+h;indices.push(n-detail-2,n-1,n,n-detail-2,n,n-detail-1)}
+ }}
+ let geo=new THREE.BufferGeometry();geo.setIndex(indices);geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();wood.add(new THREE.Mesh(geo,timber))
+}
+branch([[-37,32,-8,.55],[-36,28,-8,1.2],[-33,20,-8,2.3],[-28,12,-6,3.7],[-21,7,-5,4.9],[-12,5,-7,4.6],[-2,6,-9,3.4],[7,10,-10,4.6],[12,17,-11,4],[16,25,-12,3.2],[18,32,-10,1.8],[19,39,-9,.72]],.79,56);
+branch([[-19,6,-7,2.1],[-12,9,-10,2.3],[-4,9,-12,1.4],[4,14,-14,2.1],[11,19,-12,1.6],[16,29,-11,.1]],.68);
+branch([[-31,15,-6,1.7],[-36,21,-4,1.35],[-39,26,-4,.08]],.57);
+branch([[9,12,-10,2.6],[15,19,-7,2.3],[17,26,-7,1.5],[21,29,-6,.08]],.64);
+branch([[15,25,-11,1.8],[13,24,-8,.85],[9,21,-7,.08]],.5);
+branch([[-8,4,-9,2],[-6,10,-15,1.6],[-1,15,-17,1.1],[1,20,-18,.78],[3,23,-17,.04]],.68);
+branch([[-4,0,21,.09],[3,2,18,1.45],[11,5,14,2.45],[20,9,8,3.1],[27,15,6,2.45],[33,21,5,1.55],[40,26,3,.42]],.71,44);
+branch([[14,6,10,1.8],[23,5,12,2.4],[30,7,12,2.8],[37,13,11,1.6],[43,20,9,.32]],.7);
+branch([[22,10,8,1.7],[24,14,11,1.2],[26,16,12,.07]],.55);
+branch([[-20,5,-6,2.5],[-27,5,0,1.6],[-34,1,4,.45],[-39,0,6,.02]],.62);
+for(let [x,y,z,dir] of [[-30,14,-5,-1],[-27,11,-3,1],[13,19,-8,-1],[23,11,10,-1],[29,7,13,1]]){
+ for(let k=0;k<3;k++){
+ let reach=dir*(7+rand()*12),a=[];
+ for(let j=0;j<=10;j++){let t=j/10;a.push([x+reach*t*t+rand()*.78,y*(1-t)**2+.44+rand()*.47,z+t*(5+k*2)+rand()*.64,.04+(1-t)**2*(k===0?.69:.26)])}
+ branch(a,1,7)
+ }}
+const anchors=[[-32,-3,6],[-26,2,5],[-19,0,4],[-10,-6,5],[7,-10,7],[14,-8,6],[20,7,4],[28,10,5],[35,9,4],[14,16,3]];
+function lava(x,z,r){
+ let geo=new THREE.IcosahedronGeometry(1,r>2?5:2),v=geo.attributes.position,cols=[];
+ for(let i=0;i<v.count;i++){
+ let a=v.getX(i),b=v.getY(i),d=v.getZ(i),n=Math.sin(a*9+b*5)*Math.cos(d*6-b*9)*.14+Math.sin(a*29-d*18)*.065;
+ v.setXYZ(i,a*r*(1+n),b*r*(1.16+n),d*r*(.93+n));
+ let c=colorOf(n<-.08?0x2c2826:0x564945).multiplyScalar((.72+.5*b)*(.5+rand()*.78));cols.push(c.r,c.g,c.b)}
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));geo.computeVertexNormals();mesh(scene,geo,0xffffff,x,ground(x,z),z,{vertexColors:true})
+}
+for(let [x,z,r] of anchors){lava(x,z,r);for(let i=0;i<5;i++)lava(x+(rand()-.5)*2.6*r,z+r*rand(),r*(.13+.36*rand()))}
+// Sandy foreground follows an uneven shoreline below the wood.
+let sand=new THREE.PlaneGeometry(119.8,1,175,48);sand.rotateX(-pi/2);
+let vp=sand.attributes.position,colors=[];
+for(let i=0;i<vp.count;i++){
+ let x=vp.getX(i),u=vp.getZ(i)+.5,bank=3+4*Math.sin(x*.124)+2.1*Math.sin(x*.29)+.38*Math.cos(x*2.4),z=bank+(34.9-bank)*u;
+ let lift=.47+.16*Math.sin(.31*x+.34*z)+.1*Math.sin(z*.7)+rand()*.1;
+ let shade=.92;for(let [a,b,r] of anchors)shade*=1-.79*Math.exp(-((a-x)**2+(b-z)**2)/(1.8*r*r));
+ if(Math.hypot(x-8,z-12)<3)lift*=.25;
+ vp.setXYZ(i,x,ground(x,z)-.43+Math.min(u*23,1)*(lift+.43),z);
+ colors.push(shade,shade,shade)}
+sand.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));sand.computeVertexNormals();
+const grit=new Uint8Array(256*256*4);
+for(let i=0;i<grit.length;i+=4){let g=rand()**.48;grit.set([145+110*g,112+109*g,81+96*g,255],i)}
+const gritMap=new THREE.DataTexture(grit,256,256);gritMap.wrapS=gritMap.wrapT=THREE.RepeatWrapping;gritMap.repeat.set(6,2);gritMap.colorSpace=THREE.SRGBColorSpace;gritMap.generateMipmaps=true;gritMap.minFilter=THREE.LinearMipMapLinearFilter;gritMap.needsUpdate=true;
+mesh(scene,sand,0xffffff,0,0,0,{map:gritMap,vertexColors:true});
+}
 let pts=new THREE.BufferGeometry();pts.setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:3600},(_,i)=>i%3===1?-rnd()*44:(rnd()-.5)*142),3));let dust=new THREE.Points(pts,new THREE.PointsMaterial({size:.07,transparent:true,opacity:.52}));scene.add(dust);
 let line=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffda75}));line.visible=false;scene.add(line);
 let pos=boat.position,vel=new V(),omega=new V(),anchor=new V(),forces=[],total=0,sat=1,F=0,goal=20.5;
@@ -322,7 +398,7 @@ window.onblur=clearKeys;document.onvisibilitychange=clearKeys;
 window.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;let k=e.key.toUpperCase();if(k.length===1&&'WASDRFIJKLQE'.includes(k))startKey(k);else if(/^[1-6]$/.test(k))viewMode(+k-1);else if(e.key==='Escape')reset()};
 window.onkeyup=e=>keyset(e.key.toUpperCase(),false);
 let cv=renderer.domElement,drag=null;cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]};cv.onlostpointercapture=()=>drag=null;cv.onpointermove=e=>{if(drag&&(cam===0||cam===2)){theta-=(e.clientX-drag[0])*.008;phi=cl(phi+(e.clientY-drag[1])*.007,-1.3,1.4);drag=[e.clientX,e.clientY]}};cv.onwheel=e=>{e.preventDefault();if(cam===0)dist=cl(dist+e.deltaY*.04,17,80)};
-function reset(){clearKeys();relaxPlants();headingXZ.set(1,0,0);pos.set(0,-20.5,0);anchor.copy(pos);vel.setScalar(0);omega.setScalar(0);boat.quaternion.identity();paused=cut=false;elapsed=total=0;goal=20.5;historyQ=[];path=[];lastSample=-1;theta=.32;phi=.22;dist=36;forces=Array(6).fill(0);viewMode(0);jets.visible=true}
+function reset(){clearKeys();relaxPlants();headingXZ.set(1,0,0);pos.set(0,-20.5,0);anchor.copy(pos);vel.setScalar(0);omega.setScalar(0);boat.quaternion.identity();paused=cut=false;elapsed=total=0;goal=20.5;historyQ=[];path=[];lastSample=-1;theta=.12;phi=.29;dist=46;forces=Array(6).fill(0);viewMode(0);jets.visible=true}
 $('reset').onclick=reset;reset();
 const val=id=>({q:320,noz:1.2,pump:1.5,flow:0,water:.8})[id],axis=(a,b)=>+keys.has(a)-keys.has(b);
 function physics(dt){
